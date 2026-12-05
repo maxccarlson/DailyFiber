@@ -61,7 +61,7 @@ All key architectural and product ambiguities have been resolved upfront:
 ```text
 DailyFiber/
 ├── public/
-│   ├── sample-work-orders.csv     # Exact 10-row sample CSV from Assessment.md
+│   ├── sample-work-orders.csv     # Exact 10-row sample CSV from Assessment
 │   └── _redirects                 # Cloudflare Pages SPA fallback: /* /index.html 200
 ├── src/
 │   ├── domain/
@@ -122,7 +122,7 @@ Each slice below is mapped to the best-fit model from the available model select
 - **Goal:** Stand up a clean, zero-bloat Vite + React + TypeScript + Vitest workspace ready for Cloudflare Pages deployment.
 - **Tasks:**
   1. Initialize `package.json` (`dev`, `build`, `preview`, `test` scripts), `tsconfig.json` (`strict: true`), `vite.config.ts`, and `index.html` with DailyFiber title, mobile viewport meta, and clean humanist sans-serif font stack (`Plus Jakarta Sans` / `Segoe UI` / system-ui fallback).
-  2. Create `public/sample-work-orders.csv` containing the exact 10 CSV rows from `Assessment.md` (lines 133–143) verbatim, and `public/_redirects` (`/* /index.html 200`) for Cloudflare Pages.
+  2. Create `public/sample-work-orders.csv` containing the exact 10 CSV rows from the assessment verbatim, and `public/_redirects` (`/* /index.html 200`) for Cloudflare Pages.
   3. Define shared TypeScript contracts in `src/domain/types.ts` (`WorkOrder`, `WorkOrderStatus`, `Priority`, `AuditEntry`, `ImportWarning`, `ImportRejection`, `ImportReport`, `RoleContext`, `FilterState`).
   4. Render a minimal placeholder shell verifying `npm run dev`, `npm run build`, and `npm test` all succeed cleanly.
 - **Verification / Done Criteria:**
@@ -237,11 +237,11 @@ Each slice below is mapped to the best-fit model from the available model select
   2. Perform visual and interactive QA at desktop (`1440x900`) and mobile (`390x844` / `360x800`) viewports:
      - Verify all 7 core + 2 promoted-optional features end-to-end.
      - Verify mobile cards, bottom sheets, filter drawer, touch target sizes (`>= 44px`), `>= 16px` mobile form font sizes, keyboard `Escape` / focus behavior, and WCAG contrast across Aero glass cards and badges.
-  3. Write `README.md` (**strictly <= 1 page**, ~350–450 words) covering everything required by `Assessment.md` line 148:
+  3. Write `README.md` (**strictly <= 1 page**, ~350–450 words) covering everything required by the assessment (the assumptions made; what worked and what did not; how you used AI, including what you asked for and anything you changed or rejected; and what you would check or fix before this ran on real customer data):
      - **Quick Start & Cloudflare Pages Deploy:** Exact 2-command local run (`npm install`, `npm run dev`) + build settings (`npm run build`, output directory `dist`).
      - **Assumptions & Dirty-CSV Rules:** Summary of auto-normalizations (`WO-1002`, `WO-1005` -> `Medium`, `WO-1006`) vs. hard rejections (`WO-1002` duplicate, `WO-1008` Completed without tech, `WO-1010` due < created), status flow (`Completed -> Cancelled` allowed), and days-open fallback (`audit completion date`, else `due`).
      - **What Works & Current Scope:** Full feature checklist + transparent note that state lives in browser `localStorage` without backend auth.
      - **How AI Was Used:** Models/efforts used per slice, what was asked, what was accepted, and what was changed or rejected during review.
      - **Production Readiness Checklist (Before Real Customer Data):** Server-side session auth + RBAC/IDOR enforcement (per Parts 1–2), durable transactional DB (Postgres/Cloudflare D1) with append-only server-stamped audit logs, PII protection/redaction & HTTPS-only cookies/CSRF, and idempotent CSV/API ingestion with rate limiting.
 - **Verification / Done Criteria:**
-  - Zero TypeScript, Vitest, or Vite build warnings/errors; responsive desktop & mobile flows verified; `README.md` fits cleanly on one page and addresses every prompt item in `Assessment.md`.
+  - Zero TypeScript, Vitest, or Vite build warnings/errors; responsive desktop & mobile flows verified; `README.md` fits cleanly on one page and addresses every prompt item in the assessment.
