@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AeroBackdrop } from './components/AeroBackdrop';
+import { AuditDrawer } from './components/AuditDrawer';
 import { FilterToolbar } from './components/FilterToolbar';
 import { SummaryRibbon } from './components/SummaryRibbon';
 import { TopBar } from './components/TopBar';
 import { WorkOrderList } from './components/WorkOrderList';
+import { WorkOrderModal } from './components/WorkOrderModal';
 import {
   computeSummary,
   countActiveFilters,
@@ -29,7 +31,17 @@ import type {
   WorkOrder,
   WorkOrderStatus,
 } from './domain/types';
-import { applyWorkOrderUpdate } from './domain/workflow';
+import {
+  applyWorkOrderUpdate,
+  canCreateWorkOrder,
+  canEditWorkOrder,
+  type WorkflowResult,
+} from './domain/workflow';
+
+type ModalState =
+  | { mode: 'create' }
+  | { mode: 'edit'; orderId: string }
+  | null;
 
 export default function App() {
   const [appState, setAppState] = useState<PersistedAppState | null>(() =>
@@ -41,6 +53,8 @@ export default function App() {
   });
   const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTER_STATE);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [modalState, setModalState] = useState<ModalState>(null);
+  const [auditOrderId, setAuditOrderId] = useState<string | null>(null);
 
   useEffect(() => {
     if (appState !== null) {
@@ -105,6 +119,26 @@ export default function App() {
     [roleScopedOrders],
   );
 
+  const allKnownTowns = useMemo(() => selectKnownTowns(orders), [orders]);
+
+  const activeEditOrder = useMemo(() => {
+    if (modalState?.mode !== 'edit') {
+      return undefined;
+    }
+    const found = orders.find((item) => item.id === modalState.orderId);
+    if (!found || !canEditWorkOrder(found, effectiveRoleContext)) {
+      return undefined;
+    }
+    return found;
+  }, [modalState, orders, effectiveRoleContext]);
+
+  const activeAuditOrder = useMemo(() => {
+    if (auditOrderId === null) {
+      return undefined;
+    }
+    return roleScopedOrders.find((item) => item.id === auditOrderId);
+  }, [auditOrderId, roleScopedOrders]);
+
   const hasActiveFilters = countActiveFilters(filters) > 0;
 
   const scopeLabel =
@@ -120,6 +154,9 @@ export default function App() {
         knownTechnicians[0] ||
         DEFAULT_KNOWN_TECHNICIANS[0],
     }));
+    if (role === 'technician') {
+      setModalState((prev) => (prev?.mode === 'create' ? null : prev));
+    }
   };
 
   const handleTechnicianChange = (technicianName: string) => {
@@ -204,11 +241,92 @@ export default function App() {
     );
   };
 
+  const handleOpenCreateModal = () => {
+    if (!canCreateWorkOrder(effectiveRoleContext)) {
+      setStatusNotice('Only Dispatchers can create new work orders.');
+      return;
+    }
+    setAuditOrderId(null);
+    setModalState({ mode: 'create' });
+  };
+
+  const handleOpenEditModal = (order: WorkOrder) => {
+    if (!canEditWorkOrder(order, effectiveRoleContext)) {
+      setStatusNotice('Technicians can only edit work orders assigned to them.');
+      return;
+    }
+    setAuditOrderId(null);
+    setModalState({ mode: 'edit', orderId: order.id });
+  };
+
+  const handleOpenAuditDrawer = (order: WorkOrder) => {
+    setModalState(null);
+    setAuditOrderId(order.id);
+  };
+
+  const handleModalSubmitSuccess = (
+    result: Extract<WorkflowResult, { ok: true }>,
+  ) => {
+    if (!appState || !modalState) {
+      return;
+    }
+
+    if (modalState.mode === 'create') {
+      const nextState: PersistedAppState = {
+        ...appState,
+        orders: [result.workOrder, ...appState.orders],
+        auditByOrderId: {
+          ...appState.auditByOrderId,
+          [result.workOrder.id]: [
+            ...(appState.auditByOrderId[result.workOrder.id] ?? []),
+            ...result.auditEntries,
+          ],
+        },
+      };
+      setAppState(nextState);
+      savePersistedState(nextState);
+      setModalState(null);
+      setStatusNotice(
+        `Created ${result.workOrder.id} for ${result.workOrder.customer} (${result.workOrder.town}).`,
+      );
+      return;
+    }
+
+    if (result.auditEntries.length === 0) {
+      setModalState(null);
+      setStatusNotice(`No changes made to ${result.workOrder.id}.`);
+      return;
+    }
+
+    const existingAudit = appState.auditByOrderId[result.workOrder.id] ?? [];
+    const nextState: PersistedAppState = {
+      ...appState,
+      orders: appState.orders.map((item) =>
+        item.id === result.workOrder.id ? result.workOrder : item,
+      ),
+      auditByOrderId: {
+        ...appState.auditByOrderId,
+        [result.workOrder.id]: [...existingAudit, ...result.auditEntries],
+      },
+    };
+
+    setAppState(nextState);
+    savePersistedState(nextState);
+    setModalState(null);
+    setStatusNotice(
+      `Saved ${result.auditEntries.length} ${
+        result.auditEntries.length === 1 ? 'change' : 'changes'
+      } to ${result.workOrder.id}.`,
+    );
+  };
+
   const handleResetSample = () => {
     void resetToSampleState({ baseUrl: import.meta.env.BASE_URL }).then(
       (restored) => {
         setAppState(restored);
         setFilters(DEFAULT_FILTER_STATE);
+        setModalState(null);
+        setAuditOrderId(null);
         setStatusNotice(
           `Sample CSV restored: ${restored.initialImportReport.acceptedCount} orders loaded (${restored.initialImportReport.warnings.length} auto-cleaned), ${restored.initialImportReport.rejections.length} rows rejected.`,
         );
@@ -233,11 +351,7 @@ export default function App() {
             knownTechnicians={knownTechnicians}
             onRoleChange={handleRoleChange}
             onTechnicianChange={handleTechnicianChange}
-            onNewWorkOrder={() =>
-              setStatusNotice(
-                'Create Work Order modal will be connected in Slice 5.',
-              )
-            }
+            onNewWorkOrder={handleOpenCreateModal}
             onImportCsv={() =>
               setStatusNotice(
                 'CSV Import Studio & diagnostic report modal will be connected in Slice 6.',
@@ -357,16 +471,8 @@ export default function App() {
                   todayIso={todayIso}
                   hasActiveFilters={hasActiveFilters}
                   onAdvanceStatus={handleAdvanceStatus}
-                  onEditOrder={(order) =>
-                    setStatusNotice(
-                      `Edit modal for ${order.id} (${order.customer}) will be connected in Slice 5.`,
-                    )
-                  }
-                  onOpenAudit={(order) =>
-                    setStatusNotice(
-                      `Audit Log timeline for ${order.id} (${(auditByOrderId[order.id] ?? []).length} entries) will be connected in Slice 5.`,
-                    )
-                  }
+                  onEditOrder={handleOpenEditModal}
+                  onOpenAudit={handleOpenAuditDrawer}
                   onClearFilters={handleClearAllFilters}
                 />
               </main>
@@ -374,6 +480,46 @@ export default function App() {
           )}
         </div>
       </div>
+
+      {modalState?.mode === 'create' && canCreateWorkOrder(effectiveRoleContext) && (
+        <WorkOrderModal
+          key="create-work-order"
+          mode="create"
+          existingOrders={orders}
+          roleContext={effectiveRoleContext}
+          knownTowns={allKnownTowns}
+          knownTechnicians={knownTechnicians}
+          todayIso={todayIso}
+          onSubmitSuccess={handleModalSubmitSuccess}
+          onClose={() => setModalState(null)}
+        />
+      )}
+
+      {modalState?.mode === 'edit' && activeEditOrder && (
+        <WorkOrderModal
+          key={`edit-${activeEditOrder.id}`}
+          mode="edit"
+          order={activeEditOrder}
+          existingOrders={orders}
+          roleContext={effectiveRoleContext}
+          knownTowns={allKnownTowns}
+          knownTechnicians={knownTechnicians}
+          todayIso={todayIso}
+          onSubmitSuccess={handleModalSubmitSuccess}
+          onClose={() => setModalState(null)}
+        />
+      )}
+
+      {activeAuditOrder && (
+        <AuditDrawer
+          order={activeAuditOrder}
+          entries={auditByOrderId[activeAuditOrder.id] ?? []}
+          roleContext={effectiveRoleContext}
+          todayIso={todayIso}
+          onEditOrder={handleOpenEditModal}
+          onClose={() => setAuditOrderId(null)}
+        />
+      )}
     </>
   );
 }
