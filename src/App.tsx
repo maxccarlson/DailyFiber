@@ -1,11 +1,20 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { AeroBackdrop } from './components/AeroBackdrop';
 import { AuditDrawer } from './components/AuditDrawer';
 import { FilterToolbar } from './components/FilterToolbar';
+import { ImportModal } from './components/ImportModal';
 import { SummaryRibbon } from './components/SummaryRibbon';
 import { TopBar } from './components/TopBar';
 import { WorkOrderList } from './components/WorkOrderList';
 import { WorkOrderModal } from './components/WorkOrderModal';
+import {
+  buildExportFilename,
+  serializeWorkOrdersToCsv,
+} from './domain/csv';
+import {
+  getAutoCleanedRowCount,
+  type ImportCsvResult,
+} from './domain/importer';
 import {
   computeSummary,
   countActiveFilters,
@@ -26,6 +35,7 @@ import {
 } from './domain/storage';
 import type {
   FilterState,
+  ImportReport,
   RoleContext,
   ViewRole,
   WorkOrder,
@@ -43,6 +53,119 @@ type ModalState =
   | { mode: 'edit'; orderId: string }
   | null;
 
+type ImportDialogState =
+  | { view: 'studio' }
+  | { view: 'report'; report: ImportReport; title: string }
+  | null;
+
+export interface ResetConfirmDialogProps {
+  currentOrderCount: number;
+  onConfirm: () => void;
+  onCancel: () => void;
+}
+
+export function ResetConfirmDialog({
+  currentOrderCount,
+  onConfirm,
+  onCancel,
+}: ResetConfirmDialogProps) {
+  const titleId = useId();
+  const descId = useId();
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCancel();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onCancel]);
+
+  return (
+    <div
+      className="aero-overlay"
+      role="presentation"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          onCancel();
+        }
+      }}
+    >
+      <div
+        className="aero-glass-panel aero-modal aero-modal--compact"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={descId}
+      >
+        <div className="aero-sheet-handle" aria-hidden="true" />
+
+        <div className="aero-modal__header">
+          <div className="aero-modal__title-block">
+            <span className="aero-modal__eyebrow">Confirm Workspace Reset</span>
+            <h2 id={titleId} className="aero-modal__title">
+              Reset to Sample CSV?
+            </h2>
+          </div>
+          <button
+            type="button"
+            className="aero-btn aero-btn--subtle aero-btn--sm aero-modal__close"
+            onClick={onCancel}
+            aria-label="Cancel reset"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="aero-modal__body">
+          <p id={descId} className="reset-dialog__copy">
+            This will clear your current{' '}
+            <strong>
+              {currentOrderCount}{' '}
+              {currentOrderCount === 1 ? 'work order' : 'work orders'}
+            </strong>{' '}
+            and local audit history, restoring the original 10-row{' '}
+            <code>sample-work-orders.csv</code> dataset (7 orders loaded, 3
+            auto-cleaned, 3 rows rejected) and its initial import report.
+          </p>
+        </div>
+
+        <div className="aero-modal__footer">
+          <button
+            type="button"
+            className="aero-btn aero-btn--glass"
+            onClick={onCancel}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="aero-btn aero-btn--danger"
+            onClick={onConfirm}
+          >
+            Reset to Sample CSV
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function triggerCsvDownload(csvContent: string, filename: string): void {
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
 export default function App() {
   const [appState, setAppState] = useState<PersistedAppState | null>(() =>
     loadPersistedState(),
@@ -55,6 +178,8 @@ export default function App() {
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [modalState, setModalState] = useState<ModalState>(null);
   const [auditOrderId, setAuditOrderId] = useState<string | null>(null);
+  const [importDialog, setImportDialog] = useState<ImportDialogState>(null);
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
 
   useEffect(() => {
     if (appState !== null) {
@@ -156,6 +281,7 @@ export default function App() {
     }));
     if (role === 'technician') {
       setModalState((prev) => (prev?.mode === 'create' ? null : prev));
+      setImportDialog((prev) => (prev?.view === 'studio' ? null : prev));
     }
   };
 
@@ -320,21 +446,115 @@ export default function App() {
     );
   };
 
-  const handleResetSample = () => {
+  const handleOpenImportStudio = () => {
+    if (!canCreateWorkOrder(effectiveRoleContext)) {
+      setStatusNotice('Only Dispatchers can import CSV files.');
+      return;
+    }
+    setModalState(null);
+    setAuditOrderId(null);
+    setImportDialog({ view: 'studio' });
+  };
+
+  const handleInspectInitialReport = () => {
+    if (!appState?.initialImportReport) {
+      return;
+    }
+    setModalState(null);
+    setAuditOrderId(null);
+    setImportDialog({
+      view: 'report',
+      report: appState.initialImportReport,
+      title: 'Initial Sample CSV Import Report',
+    });
+  };
+
+  const handleSetInitialBannerDismissed = (dismissed: boolean) => {
+    if (!appState) {
+      return;
+    }
+    const nextState: PersistedAppState = {
+      ...appState,
+      initialBannerDismissed: dismissed,
+    };
+    setAppState(nextState);
+    savePersistedState(nextState);
+  };
+
+  const handleImportComplete = (result: ImportCsvResult) => {
+    if (!appState) {
+      return;
+    }
+
+    const preserveOnEmptyReplace =
+      result.report.mode === 'replace' &&
+      result.report.acceptedCount === 0 &&
+      result.report.rejections.length > 0;
+
+    const nextState: PersistedAppState = {
+      ...appState,
+      orders: preserveOnEmptyReplace ? appState.orders : result.orders,
+      auditByOrderId: preserveOnEmptyReplace
+        ? appState.auditByOrderId
+        : result.auditByOrderId,
+      lastImportReport: result.report,
+    };
+
+    setAppState(nextState);
+    savePersistedState(nextState);
+
+    const cleanedCount = getAutoCleanedRowCount(result.report);
+    const modeVerb = result.report.mode === 'merge' ? 'merged' : 'imported';
+    setStatusNotice(
+      `CSV import complete: ${result.report.acceptedCount} ${
+        result.report.acceptedCount === 1 ? 'order' : 'orders'
+      } ${modeVerb} (${cleanedCount} auto-cleaned), ${
+        result.report.rejections.length
+      } ${result.report.rejections.length === 1 ? 'row' : 'rows'} rejected.`,
+    );
+  };
+
+  const handleExportCsv = () => {
+    const csvContent = serializeWorkOrdersToCsv(visibleOrders);
+    const filename = buildExportFilename(todayIso);
+    triggerCsvDownload(csvContent, filename);
+    setStatusNotice(
+      `Exported ${visibleOrders.length} visible ${
+        visibleOrders.length === 1 ? 'order' : 'orders'
+      } to ${filename}.`,
+    );
+  };
+
+  const handleRequestResetSample = () => {
+    setModalState(null);
+    setAuditOrderId(null);
+    setImportDialog(null);
+    setResetConfirmOpen(true);
+  };
+
+  const handleConfirmResetSample = () => {
+    setResetConfirmOpen(false);
     void resetToSampleState({ baseUrl: import.meta.env.BASE_URL }).then(
       (restored) => {
         setAppState(restored);
         setFilters(DEFAULT_FILTER_STATE);
         setModalState(null);
         setAuditOrderId(null);
+        setImportDialog(null);
+        const cleanedCount = getAutoCleanedRowCount(
+          restored.initialImportReport,
+        );
         setStatusNotice(
-          `Sample CSV restored: ${restored.initialImportReport.acceptedCount} orders loaded (${restored.initialImportReport.warnings.length} auto-cleaned), ${restored.initialImportReport.rejections.length} rows rejected.`,
+          `Sample CSV restored: ${restored.initialImportReport.acceptedCount} orders loaded (${cleanedCount} auto-cleaned), ${restored.initialImportReport.rejections.length} rows rejected.`,
         );
       },
     );
   };
 
   const initialReport = appState?.initialImportReport;
+  const initialAutoCleanedCount = initialReport
+    ? getAutoCleanedRowCount(initialReport)
+    : 0;
   const activeFilterSummary = filters.pastDueOnly
     ? 'Past Due Only'
     : filters.status !== 'All'
@@ -352,19 +572,9 @@ export default function App() {
             onRoleChange={handleRoleChange}
             onTechnicianChange={handleTechnicianChange}
             onNewWorkOrder={handleOpenCreateModal}
-            onImportCsv={() =>
-              setStatusNotice(
-                'CSV Import Studio & diagnostic report modal will be connected in Slice 6.',
-              )
-            }
-            onExportCsv={() =>
-              setStatusNotice(
-                `Filtered CSV export (${visibleOrders.length} visible ${
-                  visibleOrders.length === 1 ? 'order' : 'orders'
-                }) will be connected in Slice 6.`,
-              )
-            }
-            onResetSample={handleResetSample}
+            onImportCsv={handleOpenImportStudio}
+            onExportCsv={handleExportCsv}
+            onResetSample={handleRequestResetSample}
           />
 
           {statusNotice && (
@@ -389,22 +599,58 @@ export default function App() {
             </main>
           ) : (
             <>
-              {initialReport && !appState.initialBannerDismissed && (
-                <div className="aero-glass-panel import-pill" role="status">
-                  <div className="import-pill__content">
-                    <span className="import-pill__dot" aria-hidden="true" />
-                    <span>
-                      <strong>Sample CSV seeded:</strong>{' '}
-                      {initialReport.acceptedCount} orders loaded (
-                      {initialReport.warnings.length} auto-cleaned),{' '}
-                      {initialReport.rejections.length} rows rejected
-                    </span>
+              {initialReport &&
+                (!appState.initialBannerDismissed ? (
+                  <div className="aero-glass-panel import-pill" role="status">
+                    <div className="import-pill__content">
+                      <span className="import-pill__dot" aria-hidden="true" />
+                      <span>
+                        <strong>Sample CSV loaded:</strong>{' '}
+                        {initialReport.acceptedCount} orders imported (
+                        {initialAutoCleanedCount} auto-cleaned),{' '}
+                        {initialReport.rejections.length} rows rejected
+                      </span>
+                    </div>
+                    <div className="import-pill__actions">
+                      <button
+                        type="button"
+                        className="aero-btn aero-btn--glass aero-btn--sm"
+                        onClick={handleInspectInitialReport}
+                      >
+                        Inspect Report
+                      </button>
+                      <button
+                        type="button"
+                        className="aero-btn aero-btn--subtle aero-btn--sm"
+                        onClick={() => handleSetInitialBannerDismissed(true)}
+                        aria-label="Dismiss initial sample import summary"
+                      >
+                        Dismiss
+                      </button>
+                    </div>
                   </div>
-                  <span className="summary-scope-pill">
-                    Reference date: {todayIso}
-                  </span>
-                </div>
-              )}
+                ) : (
+                  <div className="import-pill-reopen">
+                    <button
+                      type="button"
+                      className="aero-btn aero-btn--subtle aero-btn--sm"
+                      onClick={handleInspectInitialReport}
+                    >
+                      <span className="import-pill__dot" aria-hidden="true" />
+                      <span>
+                        Initial Sample Report ({initialReport.acceptedCount}{' '}
+                        loaded · {initialReport.rejections.length} rejected)
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="aero-btn aero-btn--subtle aero-btn--sm"
+                      onClick={() => handleSetInitialBannerDismissed(false)}
+                    >
+                      Show Summary Banner
+                    </button>
+                  </div>
+                ))}
 
               <SummaryRibbon
                 summary={summary}
@@ -461,6 +707,7 @@ export default function App() {
                   totalScopedCount={roleScopedOrders.length}
                   onUpdateFilters={handleUpdateFilters}
                   onClearFilters={handleClearAllFilters}
+                  onExportCsv={handleExportCsv}
                 />
 
                 <WorkOrderList
@@ -518,6 +765,40 @@ export default function App() {
           todayIso={todayIso}
           onEditOrder={handleOpenEditModal}
           onClose={() => setAuditOrderId(null)}
+        />
+      )}
+
+      {importDialog && (
+        <ImportModal
+          key={
+            importDialog.view === 'studio'
+              ? 'import-studio'
+              : `import-report-${importDialog.report.importedAt}`
+          }
+          initialView={importDialog.view}
+          reportToInspect={
+            importDialog.view === 'report'
+              ? importDialog.report
+              : (appState?.lastImportReport ?? null)
+          }
+          reportTitle={
+            importDialog.view === 'report'
+              ? importDialog.title
+              : 'CSV Import Diagnostic Report'
+          }
+          canImport={canCreateWorkOrder(effectiveRoleContext)}
+          existingOrders={orders}
+          existingAuditByOrderId={auditByOrderId}
+          onImportComplete={handleImportComplete}
+          onClose={() => setImportDialog(null)}
+        />
+      )}
+
+      {resetConfirmOpen && (
+        <ResetConfirmDialog
+          currentOrderCount={orders.length}
+          onConfirm={handleConfirmResetSample}
+          onCancel={() => setResetConfirmOpen(false)}
         />
       )}
     </>

@@ -16,6 +16,7 @@ export interface FilterToolbarProps {
   totalScopedCount: number;
   onUpdateFilters: (patch: Partial<FilterState>) => void;
   onClearFilters: () => void;
+  onExportCsv?: () => void;
 }
 
 export function FilterToolbar({
@@ -25,6 +26,7 @@ export function FilterToolbar({
   totalScopedCount,
   onUpdateFilters,
   onClearFilters,
+  onExportCsv,
 }: FilterToolbarProps) {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
@@ -272,6 +274,17 @@ export function FilterToolbar({
               }}
             >
               Clear Filters ({activeFilterCount})
+            </button>
+          )}
+
+          {onExportCsv && (
+            <button
+              type="button"
+              className="aero-btn aero-btn--glass aero-btn--sm"
+              onClick={onExportCsv}
+              title="Download CSV of currently visible work orders"
+            >
+              Export Filtered ({visibleCount})
             </button>
           )}
         </div>

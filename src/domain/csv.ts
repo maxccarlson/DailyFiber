@@ -254,3 +254,13 @@ export function serializeWorkOrdersToCsv(
 
   return lines.join(lineEnding);
 }
+
+/**
+ * Builds the canonical DailyFiber CSV export filename for a given ISO date (`YYYY-MM-DD`).
+ */
+export function buildExportFilename(dateIso: string): string {
+  const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(dateIso)
+    ? dateIso
+    : new Date().toISOString().slice(0, 10);
+  return `dailyfiber-export-${safeDate}.csv`;
+}
