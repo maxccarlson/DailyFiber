@@ -1,11 +1,11 @@
 import {
-  useEffect,
   useId,
   useRef,
   useState,
   type ChangeEvent,
   type DragEvent,
 } from 'react';
+import { useDialogFocus } from './useDialogFocus';
 import {
   getAutoCleanedRowCount,
   importWorkOrdersFromCsv,
@@ -94,6 +94,7 @@ export function ImportModal({
   const fileInputId = useId();
   const pasteInputId = useId();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
 
   const [view, setView] = useState<ImportModalView>(
     initialView === 'report' && reportToInspect ? 'report' : 'studio',
@@ -113,17 +114,8 @@ export function ImportModal({
   const [activeReportTitle, setActiveReportTitle] = useState(reportTitle);
   const [replacePreservedNotice, setReplacePreservedNotice] = useState(false);
 
-  // Close on Escape key
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  // Trap focus, lock background scroll, close on Escape, and restore trigger focus
+  useDialogFocus(dialogRef, onClose);
 
   const loadFile = (file: File) => {
     setInputError(null);
@@ -228,10 +220,12 @@ export function ImportModal({
       }}
     >
       <div
+        ref={dialogRef}
         className="aero-glass-panel aero-modal aero-modal--wide"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        tabIndex={-1}
       >
         <div className="aero-sheet-handle" aria-hidden="true" />
 

@@ -1,4 +1,5 @@
-import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
+import { useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useDialogFocus } from './useDialogFocus';
 import {
   PRIORITIES,
   WORK_ORDER_STATUSES,
@@ -89,6 +90,7 @@ export function WorkOrderModal({
   const titleId = useId();
   const townsListId = useId();
   const techsListId = useId();
+  const dialogRef = useRef<HTMLDivElement | null>(null);
 
   const [values, setValues] = useState<FormValues>(() =>
     buildInitialValues(mode, order, existingOrders, todayIso),
@@ -103,17 +105,8 @@ export function WorkOrderModal({
   const reassignmentLocked = isEdit && !canReassignWorkOrder(roleContext);
   const hasAssignee = values.assignedTo.trim() !== '';
 
-  // Close on Escape key
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  // Trap focus, lock background scroll, close on Escape, and restore trigger focus
+  useDialogFocus(dialogRef, onClose);
 
   // Compute status options for Create vs Edit
   const statusOptions = useMemo(() => {
@@ -247,10 +240,12 @@ export function WorkOrderModal({
       }}
     >
       <div
+        ref={dialogRef}
         className="aero-modal aero-glass-panel"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        tabIndex={-1}
       >
         <div className="aero-sheet-handle" aria-hidden="true" />
 
@@ -369,6 +364,7 @@ export function WorkOrderModal({
                   required
                   placeholder="e.g. R. Morales"
                   aria-invalid={Boolean(fieldErrors.customer)}
+                  data-autofocus={!isEdit ? 'true' : undefined}
                 />
                 {fieldErrors.customer && (
                   <p className="aero-field__error" role="alert">
@@ -447,6 +443,7 @@ export function WorkOrderModal({
                   }
                   disabled={isTerminalCancelled}
                   aria-invalid={Boolean(fieldErrors.status)}
+                  data-autofocus={isEdit && !isTerminalCancelled ? 'true' : undefined}
                 >
                   {statusOptions.map((opt) => (
                     <option

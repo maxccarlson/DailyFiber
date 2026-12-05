@@ -31,10 +31,6 @@ export function FilterToolbar({
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
   const activeFilterCount = countActiveFilters(filters);
-  const secondaryFilterCount =
-    (filters.town.trim() !== '' ? 1 : 0) +
-    (filters.priority !== 'All' ? 1 : 0) +
-    (filters.dueSort !== 'none' ? 1 : 0);
 
   const handleStatusChange = (status: WorkOrderStatus | 'All') => {
     onUpdateFilters({
@@ -132,7 +128,7 @@ export function FilterToolbar({
               <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
             </svg>
             <span>Filters</span>
-            {(secondaryFilterCount > 0 || filters.status !== 'All') && (
+            {activeFilterCount > 0 && (
               <span className="filter-count-badge" aria-label={`${activeFilterCount} active filters`}>
                 {activeFilterCount}
               </span>

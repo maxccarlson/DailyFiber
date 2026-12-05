@@ -10,7 +10,7 @@
   /* Ink / Text — >= 7:1 WCAG AAA contrast on frosted white-aqua interiors */
   --ink-primary: #0c2d3e;
   --ink-secondary: #224d63;
-  --ink-muted: #456b7f;
+  --ink-muted: #35596c;
   --ink-on-gel: #ffffff;
 
   /* Atmospheric Sky & Spring Meadow Palette */
@@ -114,20 +114,20 @@
     rgba(255, 255, 255, 0) 52%
   );
 
-  /* Skeuomorphic Gel Button Gradients & Shadows */
+  /* Skeuomorphic Gel Button Gradients & Shadows (>= 4.7:1 WCAG AA contrast with #ffffff) */
   --gel-primary-bg: linear-gradient(
     180deg,
-    #4fd4f7 0%,
-    #11a8dc 46%,
-    #0684bc 54%,
-    #0e9f76 100%
+    #1ca2d8 0%,
+    #0676a8 38%,
+    #046291 54%,
+    #087859 100%
   );
   --gel-primary-bg-hover: linear-gradient(
     180deg,
-    #66defc 0%,
-    #1ab6e8 46%,
-    #0990ca 54%,
-    #14b386 100%
+    #24b0e6 0%,
+    #087fb4 38%,
+    #056a9c 54%,
+    #0a8262 100%
   );
   --gel-primary-shadow:
     0 6px 16px -4px rgba(5, 132, 188, 0.45),

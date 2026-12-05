@@ -109,8 +109,6 @@ Each slice below is mapped to the best-fit model from the available model select
 | **Slice 6** | CSV Import Studio, Rejection Report, Filtered Export & Reset | `Claude Sonnet 5.5` | **Medium** | Polished file/paste UX, clear mobile-friendly diagnostic tables for rejected/cleaned rows, and CSV download wiring. |
 | **Slice 7** | End-to-End QA, Mobile/Build Verification & 1-Page `README.md` | `Gemini 4 Carbon` | **High** | Rigorous rubric audit across desktop/mobile viewports, production build check, and concise 1-page README synthesis. |
 
-> **Optional Multi-Agent Acceleration (`Orchestrator` — `Gemini 4 Neon High`):**  
-> If executing in parallel rather than slice-by-slice, use **`Orchestrator` (`High`)** right after **Slice 1** locks `src/domain/types.ts`: it can run **Slice 2** (`Gemini 4 Carbon High`, pure `src/domain/*`) and **Slice 3** (`Claude Sonnet 5.5 High`, `src/styles/*` + shell components) concurrently, and later run **Slice 5** and **Slice 6** in parallel once **Slice 4** lands.
 
 ---
 

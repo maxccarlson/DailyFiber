@@ -1,10 +1,11 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AeroBackdrop } from './components/AeroBackdrop';
 import { AuditDrawer } from './components/AuditDrawer';
 import { FilterToolbar } from './components/FilterToolbar';
 import { ImportModal } from './components/ImportModal';
 import { SummaryRibbon } from './components/SummaryRibbon';
 import { TopBar } from './components/TopBar';
+import { useDialogFocus } from './components/useDialogFocus';
 import { WorkOrderList } from './components/WorkOrderList';
 import { WorkOrderModal } from './components/WorkOrderModal';
 import {
@@ -71,17 +72,9 @@ export function ResetConfirmDialog({
 }: ResetConfirmDialogProps) {
   const titleId = useId();
   const descId = useId();
+  const dialogRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onCancel();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onCancel]);
+  useDialogFocus(dialogRef, onCancel);
 
   return (
     <div
@@ -94,11 +87,13 @@ export function ResetConfirmDialog({
       }}
     >
       <div
+        ref={dialogRef}
         className="aero-glass-panel aero-modal aero-modal--compact"
         role="alertdialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descId}
+        tabIndex={-1}
       >
         <div className="aero-sheet-handle" aria-hidden="true" />
 
@@ -137,6 +132,7 @@ export function ResetConfirmDialog({
             type="button"
             className="aero-btn aero-btn--glass"
             onClick={onCancel}
+            data-autofocus="true"
           >
             Cancel
           </button>

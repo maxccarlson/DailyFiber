@@ -1,4 +1,5 @@
-import { useEffect, useId } from 'react';
+import { useId, useRef } from 'react';
+import { useDialogFocus } from './useDialogFocus';
 import { getDaysOverdue, isPastDue } from '../domain/metrics';
 import type {
   AuditEntry,
@@ -72,22 +73,14 @@ export function AuditDrawer({
   onClose,
 }: AuditDrawerProps) {
   const titleId = useId();
+  const drawerRef = useRef<HTMLElement | null>(null);
   const pastDue = isPastDue(order, todayIso);
   const daysOverdue = pastDue ? getDaysOverdue(order, todayIso) : 0;
   const editable = canEditWorkOrder(order, roleContext);
   const statusSuffix = STATUS_CLASS_SUFFIX[order.status];
   const prioritySuffix = PRIORITY_CLASS_SUFFIX[order.priority];
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  useDialogFocus(drawerRef, onClose);
 
   return (
     <div
@@ -100,10 +93,12 @@ export function AuditDrawer({
       }}
     >
       <aside
+        ref={drawerRef}
         className="aero-drawer aero-glass-panel"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        tabIndex={-1}
       >
         <div className="aero-sheet-handle" aria-hidden="true" />
 
