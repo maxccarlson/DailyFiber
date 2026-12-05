@@ -1,0 +1,181 @@
+/* ==========================================================================
+   DailyFiber — Frutiger Aero Design Tokens ("Sunlit Aqua & Fiber Light")
+   ========================================================================== */
+
+:root {
+  /* Typography */
+  --font-sans: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Code', 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  /* Ink / Text — >= 7:1 WCAG AAA contrast on frosted white-aqua interiors */
+  --ink-primary: #0c2d3e;
+  --ink-secondary: #224d63;
+  --ink-muted: #456b7f;
+  --ink-on-gel: #ffffff;
+
+  /* Atmospheric Sky & Spring Meadow Palette */
+  --sky-top: #b3e6ff;
+  --sky-mid: #dff7ff;
+  --sky-horizon: #edfcff;
+  --meadow-soft: #d9f6e5;
+  --meadow-deep: #bfeccf;
+
+  /* Aqua & Emerald Brand Spectrum */
+  --aqua-100: #e0f7ff;
+  --aqua-200: #b2ebff;
+  --aqua-300: #64d4fa;
+  --aqua-400: #18b5e8;
+  --aqua-500: #028fc7;
+  --aqua-600: #036da0;
+  --aqua-700: #064f78;
+
+  --emerald-100: #dcf9ec;
+  --emerald-200: #a5f0cd;
+  --emerald-300: #55dca0;
+  --emerald-400: #22c47f;
+  --emerald-500: #0e9f63;
+  --emerald-600: #0a7a4c;
+
+  /* Semantic Status Jewel Tokens (high-contrast ink on bright frosted pills) */
+  --status-new-ink: #035c87;
+  --status-new-bg: linear-gradient(180deg, rgba(226, 248, 255, 0.94) 0%, rgba(190, 236, 255, 0.88) 100%);
+  --status-new-border: rgba(24, 181, 232, 0.55);
+  --status-new-orb: radial-gradient(circle at 32% 28%, #a6ebff 0%, #19b6eb 48%, #027bb5 100%);
+  --status-new-glow: rgba(24, 181, 232, 0.34);
+
+  --status-scheduled-ink: #17449c;
+  --status-scheduled-bg: linear-gradient(180deg, rgba(232, 242, 255, 0.94) 0%, rgba(203, 224, 255, 0.88) 100%);
+  --status-scheduled-border: rgba(59, 130, 246, 0.48);
+  --status-scheduled-orb: radial-gradient(circle at 32% 28%, #b8d5ff 0%, #3b82f6 48%, #1d4ed8 100%);
+  --status-scheduled-glow: rgba(59, 130, 246, 0.3);
+
+  --status-in-progress-ink: #7d4700;
+  --status-in-progress-bg: linear-gradient(180deg, rgba(255, 249, 219, 0.95) 0%, rgba(254, 235, 168, 0.88) 100%);
+  --status-in-progress-border: rgba(234, 162, 16, 0.55);
+  --status-in-progress-orb: radial-gradient(circle at 32% 28%, #fff1a6 0%, #f5b316 48%, #c97300 100%);
+  --status-in-progress-glow: rgba(245, 179, 22, 0.34);
+
+  --status-completed-ink: #0a633d;
+  --status-completed-bg: linear-gradient(180deg, rgba(224, 252, 238, 0.95) 0%, rgba(183, 242, 213, 0.88) 100%);
+  --status-completed-border: rgba(18, 163, 103, 0.5);
+  --status-completed-orb: radial-gradient(circle at 32% 28%, #a6f7cf 0%, #1ec27b 48%, #0a7e4d 100%);
+  --status-completed-glow: rgba(30, 194, 123, 0.32);
+
+  --status-cancelled-ink: #3c5261;
+  --status-cancelled-bg: linear-gradient(180deg, rgba(240, 245, 248, 0.94) 0%, rgba(219, 230, 237, 0.86) 100%);
+  --status-cancelled-border: rgba(107, 134, 152, 0.45);
+  --status-cancelled-orb: radial-gradient(circle at 32% 28%, #e2ebf0 0%, #8ea4b3 52%, #596f7e 100%);
+  --status-cancelled-glow: rgba(107, 134, 152, 0.25);
+
+  /* Past Due Alert Beacon */
+  --past-due-ink: #9f1830;
+  --past-due-bg: linear-gradient(180deg, rgba(255, 236, 240, 0.95) 0%, rgba(255, 206, 216, 0.88) 100%);
+  --past-due-border: rgba(235, 58, 92, 0.52);
+  --past-due-orb: radial-gradient(circle at 32% 28%, #ffb8c6 0%, #f43f5e 48%, #b91534 100%);
+  --past-due-glow: rgba(244, 63, 94, 0.34);
+
+  /* Priority Pill Tokens */
+  --priority-low-ink: #0f685a;
+  --priority-low-bg: rgba(217, 247, 241, 0.92);
+  --priority-low-border: rgba(20, 160, 138, 0.4);
+
+  --priority-medium-ink: #09588a;
+  --priority-medium-bg: rgba(220, 242, 255, 0.92);
+  --priority-medium-border: rgba(14, 145, 212, 0.42);
+
+  --priority-high-ink: #a31b32;
+  --priority-high-bg: rgba(255, 228, 234, 0.94);
+  --priority-high-border: rgba(226, 48, 81, 0.45);
+
+  /* Frosted Aero Glass Surfaces */
+  --glass-bg: rgba(255, 255, 255, 0.74);
+  --glass-bg-strong: rgba(255, 255, 255, 0.86);
+  --glass-bg-subtle: rgba(255, 255, 255, 0.56);
+  --glass-blur: blur(18px) saturate(165%);
+  --glass-border-outer: rgba(14, 136, 186, 0.22);
+  --glass-border-inner: rgba(255, 255, 255, 0.92);
+
+  --glass-shadow:
+    0 12px 30px -10px rgba(7, 89, 133, 0.16),
+    0 3px 10px -2px rgba(12, 112, 148, 0.09),
+    inset 0 1px 0 var(--glass-border-inner),
+    inset 0 -1px 0 rgba(162, 224, 248, 0.38);
+
+  --glass-shadow-hover:
+    0 16px 36px -10px rgba(7, 89, 133, 0.22),
+    0 5px 14px -2px rgba(12, 112, 148, 0.13),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    inset 0 -1px 0 rgba(126, 216, 246, 0.5);
+
+  --glass-specular: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.68) 0%,
+    rgba(255, 255, 255, 0.24) 45%,
+    rgba(255, 255, 255, 0) 52%
+  );
+
+  /* Skeuomorphic Gel Button Gradients & Shadows */
+  --gel-primary-bg: linear-gradient(
+    180deg,
+    #4fd4f7 0%,
+    #11a8dc 46%,
+    #0684bc 54%,
+    #0e9f76 100%
+  );
+  --gel-primary-bg-hover: linear-gradient(
+    180deg,
+    #66defc 0%,
+    #1ab6e8 46%,
+    #0990ca 54%,
+    #14b386 100%
+  );
+  --gel-primary-shadow:
+    0 6px 16px -4px rgba(5, 132, 188, 0.45),
+    0 2px 4px rgba(6, 79, 120, 0.2),
+    inset 0 1px 1px rgba(255, 255, 255, 0.85),
+    inset 0 -2px 5px rgba(114, 247, 214, 0.42);
+
+  --gel-glass-bg: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.94) 0%,
+    rgba(235, 249, 255, 0.84) 48%,
+    rgba(216, 242, 253, 0.8) 52%,
+    rgba(234, 251, 246, 0.88) 100%
+  );
+  --gel-glass-bg-hover: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.98) 0%,
+    rgba(242, 252, 255, 0.92) 48%,
+    rgba(224, 246, 255, 0.88) 52%,
+    rgba(240, 253, 249, 0.94) 100%
+  );
+  --gel-glass-shadow:
+    0 4px 12px -4px rgba(12, 92, 132, 0.18),
+    0 1px 3px rgba(12, 92, 132, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    inset 0 -1px 3px rgba(130, 210, 240, 0.35);
+
+  /* Focus Ring */
+  --focus-ring: 0 0 0 3px rgba(2, 143, 199, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.95);
+
+  /* Spacing & Radii */
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-xl: 28px;
+  --radius-pill: 9999px;
+
+  --container-max: 1360px;
+
+  /* Z-index layers */
+  --z-backdrop: 0;
+  --z-content: 10;
+  --z-sticky: 30;
+  --z-modal: 60;
+  --z-toast: 80;
+
+  /* Transitions */
+  --ease-aero: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-fast: 150ms var(--ease-aero);
+  --t-med: 240ms var(--ease-aero);
+}
