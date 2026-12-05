@@ -1,13 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AeroBackdrop } from './components/AeroBackdrop';
+import { FilterToolbar } from './components/FilterToolbar';
 import { SummaryRibbon } from './components/SummaryRibbon';
 import { TopBar } from './components/TopBar';
+import { WorkOrderList } from './components/WorkOrderList';
 import {
   computeSummary,
+  countActiveFilters,
   DEFAULT_FILTER_STATE,
   DEFAULT_KNOWN_TECHNICIANS,
   getTodayIso,
   selectKnownTechnicians,
+  selectKnownTowns,
   selectRoleScopedWorkOrders,
   selectVisibleWorkOrders,
 } from './domain/metrics';
@@ -15,14 +19,17 @@ import {
   loadOrSeedState,
   loadPersistedState,
   resetToSampleState,
+  savePersistedState,
   type PersistedAppState,
 } from './domain/storage';
 import type {
   FilterState,
   RoleContext,
   ViewRole,
+  WorkOrder,
   WorkOrderStatus,
 } from './domain/types';
+import { applyWorkOrderUpdate } from './domain/workflow';
 
 export default function App() {
   const [appState, setAppState] = useState<PersistedAppState | null>(() =>
@@ -93,6 +100,13 @@ export default function App() {
     [orders, effectiveRoleContext, filters, todayIso],
   );
 
+  const knownTowns = useMemo(
+    () => selectKnownTowns(roleScopedOrders),
+    [roleScopedOrders],
+  );
+
+  const hasActiveFilters = countActiveFilters(filters) > 0;
+
   const scopeLabel =
     effectiveRoleContext.role === 'dispatcher'
       ? 'All Work Orders'
@@ -142,6 +156,52 @@ export default function App() {
       status: 'All',
       pastDueOnly: false,
     }));
+  };
+
+  const handleUpdateFilters = (patch: Partial<FilterState>) => {
+    setFilters((prev) => ({ ...prev, ...patch }));
+  };
+
+  const handleClearAllFilters = () => {
+    setFilters(DEFAULT_FILTER_STATE);
+  };
+
+  const handleAdvanceStatus = (
+    order: WorkOrder,
+    nextStatus: WorkOrderStatus,
+  ) => {
+    if (!appState) {
+      return;
+    }
+
+    const result = applyWorkOrderUpdate(
+      order,
+      { status: nextStatus },
+      effectiveRoleContext,
+    );
+
+    if (!result.ok) {
+      setStatusNotice(result.error);
+      return;
+    }
+
+    const existingAudit = appState.auditByOrderId[order.id] ?? [];
+    const nextState: PersistedAppState = {
+      ...appState,
+      orders: appState.orders.map((item) =>
+        item.id === order.id ? result.workOrder : item,
+      ),
+      auditByOrderId: {
+        ...appState.auditByOrderId,
+        [order.id]: [...existingAudit, ...result.auditEntries],
+      },
+    };
+
+    setAppState(nextState);
+    savePersistedState(nextState);
+    setStatusNotice(
+      `${order.id} updated: ${order.status} → ${result.workOrder.status}.`,
+    );
   };
 
   const handleResetSample = () => {
@@ -254,8 +314,7 @@ export default function App() {
                     </h2>
                     <p className="workspace-stage__subtitle">
                       Active view: {scopeLabel} · Quick filter:{' '}
-                      {activeFilterSummary}. Interactive search, filters,
-                      desktop table, and mobile cards arrive in Slice 4.
+                      {activeFilterSummary}
                     </p>
                   </div>
 
@@ -280,6 +339,36 @@ export default function App() {
                     )}
                   </div>
                 </div>
+
+                <FilterToolbar
+                  filters={filters}
+                  knownTowns={knownTowns}
+                  visibleCount={visibleOrders.length}
+                  totalScopedCount={roleScopedOrders.length}
+                  onUpdateFilters={handleUpdateFilters}
+                  onClearFilters={handleClearAllFilters}
+                />
+
+                <WorkOrderList
+                  orders={visibleOrders}
+                  totalScopedCount={roleScopedOrders.length}
+                  auditByOrderId={auditByOrderId}
+                  roleContext={effectiveRoleContext}
+                  todayIso={todayIso}
+                  hasActiveFilters={hasActiveFilters}
+                  onAdvanceStatus={handleAdvanceStatus}
+                  onEditOrder={(order) =>
+                    setStatusNotice(
+                      `Edit modal for ${order.id} (${order.customer}) will be connected in Slice 5.`,
+                    )
+                  }
+                  onOpenAudit={(order) =>
+                    setStatusNotice(
+                      `Audit Log timeline for ${order.id} (${(auditByOrderId[order.id] ?? []).length} entries) will be connected in Slice 5.`,
+                    )
+                  }
+                  onClearFilters={handleClearAllFilters}
+                />
               </main>
             </>
           )}
